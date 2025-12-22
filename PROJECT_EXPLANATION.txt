@@ -61,7 +61,7 @@ Old methods need HUGE computers for complex problems.
 FINN works on your MacBook!
 
 
-WHAT WE BUILT (10 Notebooks)
+WHAT WE BUILT (11 Notebooks)
 ----------------------------
 
 Notebook 01-05: Basic stuff (1 stock)
@@ -69,7 +69,8 @@ Notebook 06: 2 stocks at once (basket option)
 Notebook 07: Learning the "risk" from prices (inverse problem)
 Notebook 08: Random risk (Heston model)
 Notebook 09: Fancy AI architecture (Fourier features)
-Notebook 10: Test with 5, 10, 20 stocks (proves AI beats old methods!)
+Notebook 10: Test with 5, 10, 20 stocks
+Notebook 11: Study how error and time scale with dimension
 
 
 THE "WOW" RESULT
@@ -208,6 +209,12 @@ src/
 
 notebooks/
 ├── 01-05: Basic FINN (1D)
+├── 06: 2D basket option
+├── 07: Inverse calibration
+├── 08: Heston model
+├── 09: Architecture comparison
+├── 10: High-D scaling
+└── 11: Dimension scaling analysis
 ├── 06: 2D basket option
 ├── 07: Inverse calibration
 ├── 08: Heston model
