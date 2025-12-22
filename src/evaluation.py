@@ -88,14 +88,14 @@ def convergence_rate(h_values: np.ndarray, error_values: np.ndarray) -> Tuple[fl
     return rate, intercept
 
 
-def evaluate_pinn_on_grid(model, S_range: Tuple[float, float], t_range: Tuple[float, float],
+def evaluate_finn_on_grid(model, S_range: Tuple[float, float], t_range: Tuple[float, float],
                           n_S: int = 100, n_t: int = 100, 
                           device: torch.device = None) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     """
-    Evaluate trained PINN on a regular grid.
+    Evaluate trained FINN on a regular grid.
     
     Parameters:
-        model: trained PINN model
+        model: trained FINN model
         S_range: (S_min, S_max) stock price range
         t_range: (t_min, t_max) time range
         n_S: number of stock price points
@@ -131,10 +131,10 @@ def compare_with_analytical(model, analytical_func, K: float, r: float, sigma: f
                             S_range: Tuple[float, float] = (1, 200), n_S: int = 100, n_t: int = 100,
                             device: torch.device = None) -> Tuple[ErrorMetrics, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
-    Compare PINN predictions with analytical Black-Scholes solution.
+    Compare FINN predictions with analytical Black-Scholes solution.
     
     Parameters:
-        model: trained PINN
+        model: trained FINN
         analytical_func: Black-Scholes analytical function
         K, r, sigma, T: BS parameters
         S_range: stock price range
@@ -144,11 +144,11 @@ def compare_with_analytical(model, analytical_func, K: float, r: float, sigma: f
     Returns:
         metrics: error metrics
         S_grid, t_grid: evaluation grid
-        V_pinn: PINN predictions
+        V_pinn: FINN predictions
         V_analytical: analytical solution
     """
-    # PINN predictions
-    S_grid, t_grid, V_pinn = evaluate_pinn_on_grid(
+    # FINN predictions
+    S_grid, t_grid, V_pinn = evaluate_finn_on_grid(
         model, S_range, (0, T), n_S, n_t, device
     )
     
@@ -172,7 +172,7 @@ def run_convergence_study_collocation(model_class, model_kwargs: dict, train_fun
     Run convergence study varying collocation points.
     
     Parameters:
-        model_class: PINN class
+        model_class: FINN class
         model_kwargs: model constructor args
         train_func: training function
         train_kwargs: base training args
@@ -243,7 +243,7 @@ def run_convergence_study_architecture(model_class, base_model_kwargs: dict, tra
     Run convergence study varying network architecture.
     
     Parameters:
-        model_class: PINN class
+        model_class: FINN class
         base_model_kwargs: base model args
         train_func: training function
         train_kwargs: training args
@@ -304,7 +304,7 @@ def method_comparison(pinn_results: dict, fd_results: dict, analytical_func,
     Compare different solution methods.
     
     Parameters:
-        pinn_results: dict with PINN model and predictions
+        pinn_results: dict with FINN model and predictions
         fd_results: dict with FD solution grid
         analytical_func: analytical BS function
         K, r, sigma, T: problem parameters

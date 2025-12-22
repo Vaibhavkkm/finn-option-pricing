@@ -164,7 +164,7 @@ def option_price_grid(S_range: Tuple[float, float], t_range: Tuple[float, float]
     Generate option prices over a 2D grid of (S, t) values.
     
     Creates a meshgrid and computes analytical price at each point.
-    Useful for creating surface plots and comparing with PINN.
+    Useful for creating surface plots and comparing with FINN.
     
     Parameters:
         S_range: (S_min, S_max) stock price range

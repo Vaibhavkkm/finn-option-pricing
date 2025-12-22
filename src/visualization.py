@@ -103,7 +103,7 @@ def plot_error_heatmap(S_grid: np.ndarray, t_grid: np.ndarray, error_grid: np.nd
     return fig
 
 
-def plot_training_loss(history: Dict, title: str = "PINN Training Loss",
+def plot_training_loss(history: Dict, title: str = "FINN Training Loss",
                        log_scale: bool = True, save_path: Optional[str] = None,
                        figsize: Tuple[int, int] = (10, 6)) -> plt.Figure:
     """
@@ -316,7 +316,7 @@ def plot_solution_comparison(S: np.ndarray, V_analytical: np.ndarray, V_pinn: np
     ax1.plot(S, V_analytical, '-', color=COLORS['primary'], linewidth=2,
             label='Analytical (Black-Scholes)')
     ax1.plot(S, V_pinn, '--', color=COLORS['secondary'], linewidth=2,
-            label='PINN')
+            label='FINN')
     if V_fd is not None:
         ax1.plot(S, V_fd, ':', color=COLORS['accent'], linewidth=2,
                 label='Finite Difference')
@@ -329,7 +329,7 @@ def plot_solution_comparison(S: np.ndarray, V_analytical: np.ndarray, V_pinn: np
     # error subplot
     error_pinn = np.abs(V_pinn - V_analytical)
     ax2.semilogy(S, error_pinn, '-', color=COLORS['secondary'], 
-                linewidth=1.5, label='PINN Error')
+                linewidth=1.5, label='FINN Error')
     if V_fd is not None:
         error_fd = np.abs(V_fd - V_analytical)
         ax2.semilogy(S, error_fd, '-', color=COLORS['accent'],
@@ -349,7 +349,7 @@ def plot_solution_comparison(S: np.ndarray, V_analytical: np.ndarray, V_pinn: np
 
 
 def plot_network_architecture(hidden_layers: int = 4, neurons_per_layer: int = 50,
-                              title: str = "PINN Architecture",
+                              title: str = "FINN Architecture",
                               save_path: Optional[str] = None,
                               figsize: Tuple[int, int] = (12, 6)) -> plt.Figure:
     """

@@ -181,7 +181,7 @@ def interpolate_fd_solution(S_query: np.ndarray, t_query: np.ndarray,
     """
     Interpolate FD solution at arbitrary query points.
     
-    Useful for comparing FD with PINN at same locations.
+    Useful for comparing FD with FINN at same locations.
     
     Parameters:
         S_query, t_query: points to query (2D arrays)

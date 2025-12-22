@@ -1,5 +1,5 @@
 """
-PINN Model for Black-Scholes PDE
+FINN Model for Black-Scholes PDE
 
 Neural network that learns to solve the Black-Scholes equation
 by minimizing PDE residual + boundary/initial conditions.
@@ -13,9 +13,9 @@ from typing import Tuple, Optional, Callable
 from scipy.stats import qmc
 
 
-class BlackScholesPINN(nn.Module):
+class BlackScholesFINN(nn.Module):
     """
-    Physics-Informed Neural Network for option pricing.
+    Finance-Informed Neural Network for option pricing.
     
     Takes normalized (S, t) as input, outputs option price V.
     Uses autodiff to compute derivatives for PDE residual loss.
@@ -30,7 +30,7 @@ class BlackScholesPINN(nn.Module):
                  K: float = 100.0, r: float = 0.05, sigma: float = 0.2,
                  T: float = 1.0, S_max: float = 200.0, activation: str = "tanh"):
         """
-        Initialize PINN architecture.
+        Initialize FINN architecture.
         
         Parameters:
             hidden_layers: number of hidden layers
@@ -147,7 +147,7 @@ class BlackScholesPINN(nn.Module):
                      lambda_pde: float = 1.0, lambda_ic: float = 10.0,
                      lambda_bc: float = 1.0) -> Tuple[torch.Tensor, dict]:
         """
-        Compute total PINN loss.
+        Compute total FINN loss.
         
         Total loss = λ_pde * L_pde + λ_ic * L_ic + λ_bc * L_bc
         
@@ -297,10 +297,10 @@ def count_parameters(model: nn.Module) -> int:
 
 if __name__ == "__main__":
     # quick test
-    device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    device = torch.device("mps" if torch.backends.mps.is_available() else "cpu")
     print(f"Using device: {device}")
     
-    model = BlackScholesPINN(
+    model = BlackScholesFINN(
         hidden_layers=4, neurons_per_layer=50,
         K=100, r=0.05, sigma=0.2, T=1.0, S_max=200
     ).to(device)

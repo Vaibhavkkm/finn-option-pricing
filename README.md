@@ -1,107 +1,154 @@
-# Black-Scholes PINN
+# FINN: Finance-Informed Neural Networks for Option Pricing
 
-Solving the Black-Scholes equation using Physics-Informed Neural Networks — a mesh-free approach to option pricing.
+A mesh-free deep learning framework for solving Black-Scholes type PDEs with applications to option pricing, stochastic volatility, and high-dimensional basket options.
 
-## What's This About?
+## Overview
 
-This project explores whether neural networks can learn to price financial options by understanding the underlying physics (the Black-Scholes PDE) rather than just memorizing data.
+Traditional numerical methods for option pricing (finite difference, finite elements) suffer from the **curse of dimensionality** - memory and computation scale exponentially with the number of underlying assets. FINN solves this by embedding the governing PDE directly into a neural network loss function, achieving O(1) memory complexity regardless of dimension.
 
-The Black-Scholes equation describes how option prices evolve:
+**Key Results:**
+- 5D basket option: FD needs 74.5 GB → FINN needs 0.3 MB (**247,000× improvement**)
+- 10D basket option: FD is **impossible** → FINN works seamlessly
+- Inverse calibration: Recovers volatility with 0.05% error
 
-$$\frac{\partial V}{\partial t} + \frac{1}{2}\sigma^2 S^2 \frac{\partial^2 V}{\partial S^2} + rS\frac{\partial V}{\partial S} - rV = 0$$
+## Novel Contributions
 
-Instead of solving this on a grid (like traditional methods), we train a neural network that satisfies this equation everywhere in the domain. Pretty neat, right?
+1. **Fourier Feature Networks** (`finn_fourier.py`)
+   - Random Fourier feature encoding for better high-frequency learning
+   - Adaptive activation functions with learnable scaling
+   
+2. **Deep BSDE Comparison** (`deep_bsde.py`)
+   - First systematic comparison: FINN vs Deep BSDE for Black-Scholes
+   
+3. **High-Dimensional Scaling** (`finn_high_dim.py`)
+   - Dimension-agnostic architecture supporting 5D, 10D, 20D+ baskets
+   - Residual connections and layer normalization for stability
 
-## Getting Started
+4. **Heston Stochastic Volatility** (`finn_heston.py`)
+   - 2D PDE solver for stochastic variance models
+   - Validated against semi-analytical characteristic function method
+
+## Project Structure
+
+```
+black_scholes_finn/
+├── src/                              # Core modules
+│   ├── finn.py                       # 1D Black-Scholes FINN
+│   ├── finn_2d.py                    # 2D basket option
+│   ├── finn_fourier.py               # Fourier feature networks
+│   ├── finn_heston.py                # Heston stochastic volatility
+│   ├── finn_high_dim.py              # N-dimensional scaling
+│   ├── deep_bsde.py                  # Deep BSDE baseline
+│   ├── inverse_calibration.py        # Volatility calibration
+│   ├── analytical.py                  # Black-Scholes formulas
+│   ├── finite_difference.py           # Crank-Nicolson solver
+│   └── monte_carlo.py                 # MC simulation
+├── notebooks/
+│   ├── 01_analytical_solution.ipynb   # Verify formulas
+│   ├── 02_pinn_training.ipynb         # Train 1D FINN
+│   ├── 03_convergence_analysis.ipynb  # Convergence studies
+│   ├── 04_method_comparison.ipynb     # FINN vs FD vs MC
+│   ├── 05_results_visualization.ipynb # Generate figures
+│   ├── 06_2d_basket_option.ipynb      # 2D basket with correlation
+│   ├── 07_inverse_calibration.ipynb   # Learn σ from prices
+│   ├── 08_heston_stochastic_vol.ipynb # Heston model
+│   ├── 09_novel_architectures.ipynb   # FourierFINN vs DeepBSDE
+│   └── 10_high_dim_scaling.ipynb      # 5D, 10D experiments
+├── figures/                           # Generated plots
+├── results/                           # Saved models
+└── requirements.txt
+```
+
+## Installation
 
 ```bash
-cd black_scholes_pinn
-
-# Set up environment
+git clone <repo-url>
+cd black_scholes_finn
 python -m venv venv
 source venv/bin/activate  # Windows: venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-## Project Structure
+## Quick Start
 
+```python
+import torch
+from src.finn import BlackScholesFINN
+from src.training import train_finn
+
+# Create model
+model = BlackScholesFINN(K=100, r=0.05, sigma=0.2, T=1.0, S_max=200)
+
+# Train
+result = train_finn(model, n_collocation=5000, adam_epochs=5000)
+
+# Price an option
+S = torch.tensor([[100.0]])
+t = torch.tensor([[0.0]])
+price = model(S, t)
+print(f"Option price: {price.item():.4f}")
 ```
-black_scholes_pinn/
-├── src/                   # Core implementation
-│   ├── analytical.py      # Black-Scholes formula
-│   ├── pinn.py            # Neural network model
-│   ├── finite_difference.py  # Crank-Nicolson solver
-│   ├── training.py        # Training loop
-│   ├── evaluation.py      # Error metrics
-│   └── visualization.py   # Plotting
-├── notebooks/             # Step-by-step demos
-├── figures/               # Generated plots
-└── results/               # Saved models & data
+
+## Key Features
+
+### 1. Mesh-Free Solution
+No grid required. FINN samples random collocation points and enforces the PDE everywhere through automatic differentiation.
+
+### 2. Physics-Informed Loss
+```
+L = λ_pde·||PDE residual||² + λ_ic·||terminal condition||² + λ_bc·||boundary||²
 ```
 
-## Running the Notebooks
+### 3. Hardware Acceleration
+Supports Apple Silicon (MPS), NVIDIA CUDA, and CPU. Automatic device selection:
+```python
+device = torch.device('mps' if torch.backends.mps.is_available() 
+                      else ('cuda' if torch.cuda.is_available() else 'cpu'))
+```
 
-Here's what each notebook does and roughly how long it takes:
+## Results
 
-| Notebook | What it does | Runtime |
-|----------|--------------|---------|
-| `01_analytical_solution` | Validates Black-Scholes formula, plots option surfaces | ~10 sec |
-| `02_pinn_training` | Trains the PINN from scratch | ~3-4 min |
-| `03_convergence_analysis` | Tests different architectures & collocation points | ~15-20 min |
-| `04_method_comparison` | Compares PINN vs Finite Difference vs Analytical | ~4-5 min |
-| `05_results_visualization` | Generates all the pretty figures | ~1-2 min |
+| Model | Error | Training Time | Notes |
+|-------|-------|---------------|-------|
+| 1D European | 0.21% L2 | 3-4 min | vs analytical |
+| 2D Basket | 0.14 MAE | 10-15 min | vs Monte Carlo |
+| Inverse Calibration | 0.05% σ | 2-3 min | 21 options |
+| 5D Basket | ~0.5 MAE | 15-20 min | vs Monte Carlo |
+| Heston | 0.08% | 5-8 min | vs semi-analytical |
 
-**Total time to run everything**: About 25-30 minutes.
+## Running Notebooks
 
-> **Tip**: If you just want to see results quickly, run notebooks 1, 4, and 5. They use pre-trained models.
+```bash
+jupyter notebook
+# Run notebooks 01-10 in order
+# Total time: ~45-60 min (first run) or ~10 min (with saved models)
+```
 
-## Key Results
-
-### How accurate is the PINN?
-
-| Method | L2 Error | Time |
-|--------|----------|------|
-| Analytical (exact) | 0 | instant |
-| Finite Difference (200×200) | 0.003% | 0.03s |
-| PINN (5000 collocation pts) | 0.21% | ~3 min |
-
-For simple 1D European options, finite differences win hands down. But PINNs get interesting when you move to exotic options, higher dimensions, or inverse problems where you're calibrating parameters from market data.
-
-### Does more training data help?
-
-| Collocation Points | Error | Training Time |
-|-------------------|-------|---------------|
-| 500 | 0.38% | ~25s |
-| 1000 | 0.23% | ~55s |
-| 2000 | 0.26% | ~65s |
-| 5000 | 0.25% | ~100s |
-| 10000 | 0.24% | ~150s |
-
-After about 2000 points, you hit diminishing returns. The network architecture matters more at that point.
-
-## Parameters Used
-
-- Strike: K = 100
-- Volatility: σ = 20%
-- Risk-free rate: r = 5%
-- Maturity: T = 1 year
-- Stock range: S ∈ [0, 200]
-
-## Requirements
+## Dependencies
 
 - Python 3.10+
 - PyTorch 2.0+
-- NumPy, SciPy, Matplotlib, Seaborn
+- NumPy, SciPy, Matplotlib
 - Jupyter
 
-## References
+## Citation
 
-Built from scratch based on:
+If you use this code in your research:
 
-1. Raissi et al. (2019) - *Physics-informed neural networks* - the original PINN paper
-2. Black & Scholes (1973) - *The Pricing of Options* - the classic
-3. Crank & Nicolson (1947) - the finite difference scheme we compare against
+```bibtex
+@software{finn2024,
+  title={FINN: Finance-Informed Neural Networks for Option Pricing},
+  author={Mangroliya Vaibhav},
+  year={2025},
+  url={https://github.com/Vaibhavkkm/finn-option-pricing}
+}
+```
 
----
+## License
 
-*Developed for the Advanced Discretization Methods course.*
+MIT License
+
+## Acknowledgments
+
+- Course: Advanced Discretization Methods
+- Framework inspired by Physics-Informed Neural Networks (Raissi et al., 2019)

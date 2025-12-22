@@ -4,48 +4,27 @@ __pycache__/
 *$py.class
 *.so
 .Python
-build/
-develop-eggs/
-dist/
-downloads/
-eggs/
-.eggs/
-lib/
-lib64/
-parts/
-sdist/
-var/
-wheels/
 *.egg-info/
-.installed.cfg
-*.egg
+dist/
+build/
 
-# Virtual Environment
+# Virtual environment
 venv/
 env/
-ENV/
+.venv/
 
-# Jupyter Notebook
+# Jupyter
 .ipynb_checkpoints/
-*.ipynb_checkpoints
 
 # IDE
-.idea/
 .vscode/
+.idea/
 *.swp
-*.swo
-*~
 
-# Project specific - DO NOT PUSH
-PROJECT_EXPLANATION.txt
-report/
-
-# Model files (large)
-results/*.pth
-
-# OS files
+# OS
 .DS_Store
 Thumbs.db
 
-# Logs
-*.log
+# Project specific
+*.pth
+results/*.pth
