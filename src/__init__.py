@@ -35,3 +35,6 @@ from .heston_analytical import heston_call_price, heston_monte_carlo
 from .finn_fourier import FourierFINN, FourierHestonFINN
 from .deep_bsde import DeepBSDE
 from .finn_high_dim import HighDimFINN, monte_carlo_basket
+
+# Extreme high-dimensional
+from .finn_extreme_high_dim import ExtremeHighDimFINN

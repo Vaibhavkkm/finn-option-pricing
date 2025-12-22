@@ -38,6 +38,7 @@ black_scholes_finn/
 │   ├── finn_fourier.py               # Fourier feature networks
 │   ├── finn_heston.py                # Heston stochastic volatility
 │   ├── finn_high_dim.py              # N-dimensional scaling
+│   ├── finn_extreme_high_dim.py      # 50D/100D with sparse attention
 │   ├── deep_bsde.py                  # Deep BSDE baseline
 │   ├── inverse_calibration.py        # Volatility calibration
 │   ├── analytical.py                  # Black-Scholes formulas
@@ -53,7 +54,8 @@ black_scholes_finn/
 │   ├── 07_inverse_calibration.ipynb   # Learn σ from prices
 │   ├── 08_heston_stochastic_vol.ipynb # Heston model
 │   ├── 09_novel_architectures.ipynb   # FourierFINN vs DeepBSDE
-│   └── 10_high_dim_scaling.ipynb      # 5D, 10D experiments
+│   ├── 10_high_dim_scaling.ipynb      # 5D, 10D experiments
+│   └── 11_extreme_high_dim.ipynb      # Dimension scaling analysis
 ├── figures/                           # Generated plots
 ├── results/                           # Saved models
 └── requirements.txt
