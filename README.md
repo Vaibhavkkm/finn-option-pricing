@@ -11,7 +11,7 @@ Traditional numerical methods for option pricing (finite difference, finite elem
 - 10D basket option: FD is **impossible** → FINN works seamlessly
 - Inverse calibration: Recovers volatility with 0.05% error
 
-## Novel Contributions
+## Key Contributions
 
 1. **Fourier Feature Networks** (`finn_fourier.py`)
    - Random Fourier feature encoding for better high-frequency learning

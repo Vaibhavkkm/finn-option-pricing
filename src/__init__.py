@@ -31,7 +31,7 @@ __all__ = [
 from .finn_heston import HestonFINN, generate_heston_collocation_points
 from .heston_analytical import heston_call_price, heston_monte_carlo
 
-# Novel architectures
+#  architectures
 from .finn_fourier import FourierFINN, FourierHestonFINN
 from .deep_bsde import DeepBSDE
 from .finn_high_dim import HighDimFINN, monte_carlo_basket

@@ -1,5 +1,5 @@
 """
-Fourier Feature FINN - Novel Architecture for Option Pricing
+Fourier Feature FINN -  Architecture for Option Pricing
 
 Uses Random Fourier Features (RFF) encoding before the MLP,
 which improves learning of high-frequency functions and derivatives.
@@ -66,7 +66,7 @@ class FourierFINN(nn.Module):
     """
     Finance-Informed Neural Network with Fourier Feature encoding.
     
-    Novel contributions:
+    Contributions:
     1. Random Fourier Features for input encoding
     2. Adaptive activation functions
     3. Better learning of high-frequency components (Greeks)

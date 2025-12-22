@@ -223,7 +223,7 @@ KEY RESULTS
    - 2D Basket: MAE 0.14 vs Monte Carlo
    - Inverse calibration: 0.28% error in σ recovery
 
-2. MEMORY SCALING (THE KILLER RESULT)
+2. MEMORY SCALING (THE main result)
    - Finite Difference: O(N^d) → impossible for d > 4
    - FINN: O(1) → works for any dimension
    
@@ -248,7 +248,7 @@ Every result is validated against multiple benchmarks:
 PUBLICATION POTENTIAL
 ---------------------
 
-Novel contributions suitable for:
+Key contributions suitable for:
 - arXiv preprint (ready now)
 - NeurIPS/ICML ML4Finance workshop (good chance)
 - IEEE CIFEr conference (good fit)

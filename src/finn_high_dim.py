@@ -43,7 +43,7 @@ class HighDimFINN(nn.Module):
     """
     Finance-Informed Neural Network for N-dimensional basket options.
     
-    Novel features:
+     features:
     1. Dimension-agnostic: works for any N
     2. Memory: O(1) vs O(N^d) for finite difference
     3. Positional encoding for asset distinction
