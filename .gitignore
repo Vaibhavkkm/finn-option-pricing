@@ -28,3 +28,4 @@ Thumbs.db
 # Project specific
 *.pth
 results/*.pth
+report/presentation.md
