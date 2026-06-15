@@ -1,0 +1,92 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "finn-option-pricing"
+version = "1.1.0"
+description = "Finance-Informed Neural Networks (FINN): mesh-free deep learning for option-pricing PDEs, stochastic volatility, jumps, American options, and high-dimensional baskets."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "AGPL-3.0-or-later" }
+authors = [{ name = "Vaibhav Mangroliya" }]
+keywords = [
+    "physics-informed-neural-networks",
+    "option-pricing",
+    "black-scholes",
+    "heston",
+    "quantitative-finance",
+    "scientific-machine-learning",
+    "pde",
+    "deep-bsde",
+]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU Affero General Public License v3 or later (AGPLv3+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "torch>=2.0",
+    "numpy>=1.24",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "seaborn>=0.12",
+    "pandas>=2.0",
+    "tqdm>=4.65",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.4",
+    "pytest-cov>=4.1",
+    "ruff>=0.4",
+    "pre-commit>=3.5",
+]
+notebooks = [
+    "jupyter>=1.0",
+    "ipykernel>=6.0",
+    "ipywidgets>=8.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/Vaibhavkkm/finn-option-pricing"
+Repository = "https://github.com/Vaibhavkkm/finn-option-pricing"
+Issues = "https://github.com/Vaibhavkkm/finn-option-pricing/issues"
+Changelog = "https://github.com/Vaibhavkkm/finn-option-pricing/blob/main/CHANGELOG.md"
+
+[tool.setuptools]
+packages = ["src"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+addopts = "-q --strict-markers"
+testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "slow: marks tests that train networks or run large simulations (deselect with '-m \"not slow\"')",
+]
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+extend-exclude = ["notebooks", "figures", "results", "report"]
+
+[tool.ruff.lint]
+# Pyflakes (F), import sorting (I), bugbear (B), pycodestyle errors (E),
+# and a few correctness-focused upgrades. Whitespace-only and line-length
+# rules are intentionally relaxed so the research code reads naturally.
+select = ["F", "I", "E4", "E7", "E9", "B"]
+ignore = ["B008", "B905", "E741"]
+
+[tool.ruff.lint.per-file-ignores]
+"__init__.py" = ["F401", "E402"]
+"tests/*" = ["F401"]

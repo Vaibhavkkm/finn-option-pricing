@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Analytical Black-Scholes Solution Module
 
@@ -5,9 +9,10 @@ Closed-form solutions for European option pricing and Greeks.
 Functions are vectorized for efficient grid evaluation.
 """
 
+from typing import Tuple, Union
+
 import numpy as np
 from scipy.stats import norm
-from typing import Tuple, Union
 
 ArrayLike = Union[float, np.ndarray]
 
@@ -15,6 +20,9 @@ ArrayLike = Union[float, np.ndarray]
 def _d1(S: ArrayLike, K: float, T: ArrayLike, r: float, sigma: float) -> ArrayLike:
     """Calculate d1 parameter in Black-Scholes formula."""
     T = np.maximum(T, 1e-10)  # avoid division by zero
+    # Clamp S away from 0 so log(S/K) stays finite at the S=0 boundary; the
+    # caller masks those points anyway, but this avoids spurious -inf warnings.
+    S = np.maximum(S, 1e-300)
     return (np.log(S / K) + (r + 0.5 * sigma**2) * T) / (sigma * np.sqrt(T))
 
 
@@ -211,7 +219,7 @@ if __name__ == "__main__":
     
     # test greeks
     g = greeks(S, K, T, r, sigma, "call")
-    print(f"\nGreeks for ATM Call:")
+    print("\nGreeks for ATM Call:")
     print(f"  Delta: {g['delta']:.4f}")
     print(f"  Gamma: {g['gamma']:.4f}")
     print(f"  Theta: {g['theta']:.4f} (per day)")

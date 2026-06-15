@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 FINN Model for Black-Scholes PDE
 
@@ -6,10 +10,11 @@ by minimizing PDE residual + boundary/initial conditions.
 Uses automatic differentiation for exact derivative computation.
 """
 
+from typing import Optional, Tuple
+
+import numpy as np
 import torch
 import torch.nn as nn
-import numpy as np
-from typing import Tuple, Optional, Callable
 from scipy.stats import qmc
 
 
@@ -28,10 +33,11 @@ class BlackScholesFINN(nn.Module):
     
     def __init__(self, hidden_layers: int = 4, neurons_per_layer: int = 50,
                  K: float = 100.0, r: float = 0.05, sigma: float = 0.2,
-                 T: float = 1.0, S_max: float = 200.0, activation: str = "tanh"):
+                 T: float = 1.0, S_max: float = 200.0, activation: str = "tanh",
+                 seed: Optional[int] = None):
         """
         Initialize FINN architecture.
-        
+
         Parameters:
             hidden_layers: number of hidden layers
             neurons_per_layer: neurons in each hidden layer
@@ -41,24 +47,29 @@ class BlackScholesFINN(nn.Module):
             T: time to maturity
             S_max: max stock price for normalization
             activation: "tanh", "sin", or "gelu"
+            seed: if given, seeds torch before weight initialization so the
+                model's (otherwise nondeterministic) Xavier init is reproducible
         """
         super().__init__()
-        
+
         # store problem parameters
         self.K = K
         self.r = r
         self.sigma = sigma
         self.T = T
         self.S_max = S_max
-        
+
         # build layers: input(2) -> hidden -> output(1)
         layer_sizes = [2] + [neurons_per_layer] * hidden_layers + [1]
         self.layers = nn.ModuleList()
-        
+
         for i in range(len(layer_sizes) - 1):
             self.layers.append(nn.Linear(layer_sizes[i], layer_sizes[i + 1]))
-        
-        # Xavier init for better convergence
+
+        # Xavier init for better convergence (seed torch first if requested so
+        # weight initialization is reproducible independently of the caller)
+        if seed is not None:
+            torch.manual_seed(seed)
         self._initialize_weights()
         
         # set activation
@@ -92,7 +103,7 @@ class BlackScholesFINN(nn.Module):
         x = torch.cat([S_norm, t_norm], dim=1)
         
         # hidden layers with activation
-        for i, layer in enumerate(self.layers[:-1]):
+        for _i, layer in enumerate(self.layers[:-1]):
             x = self.activation(layer(x))
         
         # output layer (no activation)
@@ -197,46 +208,48 @@ class BlackScholesFINN(nn.Module):
 
 def generate_collocation_points(n_points: int, S_range: Tuple[float, float],
                                  t_range: Tuple[float, float], method: str = "lhs",
-                                 seed: int = 42) -> Tuple[torch.Tensor, torch.Tensor]:
+                                 seed: int = 42, K: float = 100.0
+                                 ) -> Tuple[torch.Tensor, torch.Tensor]:
     """
     Generate collocation points for PDE training.
-    
+
     Parameters:
         n_points: how many points to generate
         S_range: (S_min, S_max) stock price range
         t_range: (t_min, t_max) time range
         method: "uniform", "lhs" (Latin Hypercube), or "strike_clustered"
         seed: random seed
-    
+        K: strike price used to centre the cluster when
+            ``method="strike_clustered"`` (ignored otherwise)
+
     Returns:
         S, t: collocation point tensors
     """
     np.random.seed(seed)
-    
+
     if method == "uniform":
         S = np.random.uniform(S_range[0], S_range[1], n_points)
         t = np.random.uniform(t_range[0], t_range[1], n_points)
-        
+
     elif method == "lhs":
         # Latin Hypercube - better space-filling than random
         sampler = qmc.LatinHypercube(d=2, seed=seed)
         samples = sampler.random(n=n_points)
         S = qmc.scale(samples[:, 0:1], S_range[0], S_range[1]).flatten()
         t = qmc.scale(samples[:, 1:2], t_range[0], t_range[1]).flatten()
-        
+
     elif method == "strike_clustered":
-        # more samples near strike for better accuracy there
-        K = 100.0
+        # more samples near the actual strike for better accuracy there
         n_uniform = n_points // 2
         n_clustered = n_points - n_uniform
-        
+
         S_uniform = np.random.uniform(S_range[0], S_range[1], n_uniform)
         S_clustered = np.random.normal(K, K * 0.3, n_clustered)
         S_clustered = np.clip(S_clustered, S_range[0], S_range[1])
         S = np.concatenate([S_uniform, S_clustered])
-        
+
         t = np.random.uniform(t_range[0], t_range[1], n_points)
-        
+
     else:
         raise ValueError(f"Unknown sampling method: {method}")
     

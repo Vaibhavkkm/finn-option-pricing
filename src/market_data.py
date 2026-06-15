@@ -1,12 +1,17 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Market Data Utilities
 
 Generate synthetic or load real market option data for calibration.
 """
 
-import numpy as np
-from typing import Tuple, List, Optional
 from dataclasses import dataclass
+from typing import List, Optional, Tuple
+
+import numpy as np
 
 
 @dataclass
@@ -166,52 +171,66 @@ def implied_volatility_newton(
     option_type: str = "call",
     initial_guess: float = 0.2,
     tol: float = 1e-6,
-    max_iter: int = 100
-) -> float:
+    max_iter: int = 100,
+    return_converged: bool = False,
+):
     """
     Compute implied volatility using Newton-Raphson.
-    
-    This is the traditional approach for calibration.
-    We find σ such that BS(σ) = market_price.
+
+    This is the traditional approach for calibration: find σ such that
+    BS(σ) = market_price.
+
+    Unlike a naive implementation, non-convergence is reported honestly rather
+    than returning a misleading number. If Newton fails to reach ``tol`` (e.g.
+    the quote is below intrinsic value, or vega underflows for a near-zero-T or
+    deep-OTM option), the returned implied vol is ``nan``.
+
+    Parameters:
+        return_converged: if True, return ``(sigma, converged)``; otherwise
+            return just ``sigma`` (``nan`` on failure).
     """
     from .analytical import black_scholes_call, greeks
-    
+
     sigma = initial_guess
-    
+    converged = False
+
     for _ in range(max_iter):
         if option_type == "call":
             price = black_scholes_call(S, K, T, r, sigma)
         else:
             from .analytical import black_scholes_put
             price = black_scholes_put(S, K, T, r, sigma)
-        
-        # Vega (sensitivity to volatility)
-        g = greeks(S, K, T, r, sigma, option_type)
-        vega = g['vega'] * 100  # Convert from per 1% to per 100%
-        
-        if abs(vega) < 1e-10:
-            break
-        
+
         diff = price - market_price
         if abs(diff) < tol:
+            converged = True
             break
-        
+
+        # Vega (sensitivity to volatility); if it underflows Newton cannot step.
+        g = greeks(S, K, T, r, sigma, option_type)
+        vega = g['vega'] * 100  # Convert from per 1% to per 100%
+        if abs(vega) < 1e-10:
+            break
+
         sigma = sigma - diff / vega
         sigma = max(0.01, min(sigma, 2.0))  # Keep in reasonable range
-    
-    return sigma
+
+    result = sigma if converged else float('nan')
+    if return_converged:
+        return result, converged
+    return result
 
 
 def calibrate_all_implied_vols(market_data: MarketData) -> List[float]:
     """Compute implied volatility for all options in market data."""
     implied_vols = []
-    
+
     for opt in market_data.options:
         iv = implied_volatility_newton(
             opt.price, opt.S, opt.K, opt.T, market_data.r, opt.option_type
         )
-        implied_vols.append(iv)
-    
+        implied_vols.append(iv)  # may be nan if Newton did not converge
+
     return implied_vols
 
 
@@ -226,15 +245,15 @@ if __name__ == "__main__":
     )
     
     print(f"Generated {len(market_data)} options with true σ = {true_sigma}")
-    print(f"\nSample options:")
+    print("\nSample options:")
     for opt in market_data.options[:5]:
         print(f"  K={opt.K:3.0f}, T={opt.T:.2f}, Price={opt.price:.4f}")
     
     # Calibrate implied vols
-    print(f"\nCalibrating implied volatilities...")
+    print("\nCalibrating implied volatilities...")
     implied_vols = calibrate_all_implied_vols(market_data)
-    mean_iv = np.mean(implied_vols)
-    std_iv = np.std(implied_vols)
+    mean_iv = np.nanmean(implied_vols)
+    std_iv = np.nanstd(implied_vols)
     
     print(f"Mean implied vol: {mean_iv:.4f} (true: {true_sigma})")
     print(f"Std implied vol: {std_iv:.4f}")

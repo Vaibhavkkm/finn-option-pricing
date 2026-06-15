@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Heston Model Semi-Analytical Solution
 
@@ -8,10 +12,11 @@ Reference: Heston, S. (1993). A Closed-Form Solution for Options with
 Stochastic Volatility with Applications to Bond and Currency Options.
 """
 
+import warnings
+from typing import Optional, Tuple
+
 import numpy as np
 from scipy.integrate import quad
-from typing import Tuple
-import warnings
 
 
 def heston_characteristic_function(
@@ -141,26 +146,23 @@ def heston_call_price_vectorized(
     """
     Vectorized Heston call pricing for arrays of S, tau, v.
     """
-    S = np.atleast_1d(S)
-    tau = np.atleast_1d(tau)
-    v = np.atleast_1d(v)
-    
-    # Broadcast to same shape
-    n = max(len(S), len(tau), len(v))
-    if len(S) == 1:
-        S = np.full(n, S[0])
-    if len(tau) == 1:
-        tau = np.full(n, tau[0])
-    if len(v) == 1:
-        v = np.full(n, v[0])
-    
-    prices = np.zeros(n)
-    for i in range(n):
+    # Proper NumPy broadcasting: every input must be either length-1 or share a
+    # common shape. Mismatched lengths raise a clear ValueError instead of
+    # silently truncating (or crashing with an index error, as before).
+    S_b, tau_b, v_b = np.broadcast_arrays(
+        np.atleast_1d(S), np.atleast_1d(tau), np.atleast_1d(v)
+    )
+    out_shape = S_b.shape
+
+    S_flat, tau_flat, v_flat = S_b.ravel(), tau_b.ravel(), v_b.ravel()
+    prices = np.empty(S_flat.size)
+    for i in range(S_flat.size):
         prices[i] = heston_call_price(
-            S[i], K, tau[i], r, v[i], kappa, theta, sigma, rho
+            float(S_flat[i]), K, float(tau_flat[i]), r, float(v_flat[i]),
+            kappa, theta, sigma, rho
         )
-    
-    return prices
+
+    return prices.reshape(out_shape)
 
 
 def heston_monte_carlo(
@@ -175,32 +177,36 @@ def heston_monte_carlo(
     rho: float,
     n_paths: int = 100000,
     n_steps: int = 252,
-    seed: int = 42
+    seed: Optional[int] = 42
 ) -> Tuple[float, float]:
     """
     Monte Carlo simulation for Heston call option.
-    
+
     Uses Euler-Maruyama discretization with full truncation scheme.
-    
+
+    Uses a local RNG (``np.random.default_rng``) so it never disturbs the
+    process-global NumPy random state of the caller. Pass ``seed=None`` for
+    fresh entropy.
+
     Returns:
         (price, standard_error)
     """
-    np.random.seed(seed)
-    
+    rng = np.random.default_rng(seed)
+
     dt = T / n_steps
     sqrt_dt = np.sqrt(dt)
-    
+
     # Correlation structure
     sqrt_1_minus_rho2 = np.sqrt(1 - rho**2)
-    
+
     # Initialize paths
     S = np.full(n_paths, S0)
     v = np.full(n_paths, v0)
-    
+
     for _ in range(n_steps):
         # Correlated Brownian increments
-        Z1 = np.random.randn(n_paths)
-        Z2 = rho * Z1 + sqrt_1_minus_rho2 * np.random.randn(n_paths)
+        Z1 = rng.standard_normal(n_paths)
+        Z2 = rho * Z1 + sqrt_1_minus_rho2 * rng.standard_normal(n_paths)
         
         # Euler-Maruyama with full truncation
         v_plus = np.maximum(v, 0)  # Truncate variance
@@ -235,7 +241,7 @@ if __name__ == "__main__":
     sigma = 0.3     # Vol of vol
     rho = -0.7      # Leverage effect
     
-    print(f"\nParameters:")
+    print("\nParameters:")
     print(f"  S={S}, K={K}, T={T}, r={r}")
     print(f"  v0={v0} (σ={np.sqrt(v0)*100:.0f}%)")
     print(f"  κ={kappa}, θ={theta}, σ_v={sigma}, ρ={rho}")

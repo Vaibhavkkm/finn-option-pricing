@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Deep BSDE Method for Option Pricing
 
@@ -8,12 +12,13 @@ Parabolic PDEs and Backward SDEs"
 This serves as a baseline comparison for FINN.
 """
 
+import time
+from typing import Tuple
+
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-import numpy as np
-from typing import Tuple
-import time
 
 
 class DeepBSDE(nn.Module):
@@ -126,13 +131,22 @@ def train_deep_bsde(
     n_paths: int = 1024,
     lr: float = 1e-3,
     device: torch.device = None,
-    verbose: bool = True
+    verbose: bool = True,
+    seed: int = 0
 ) -> dict:
-    """Train Deep BSDE model."""
-    
+    """Train Deep BSDE model.
+
+    The training signal comes entirely from random Brownian increments and
+    random weight initialization, so ``seed`` is honoured (both torch and numpy)
+    to make runs reproducible.
+    """
+
     if device is None:
         device = torch.device('cpu')
-    
+
+    torch.manual_seed(seed)
+    np.random.seed(seed)
+
     model = model.to(device)
     optimizer = optim.Adam(model.parameters(), lr=lr)
     scheduler = optim.lr_scheduler.StepLR(optimizer, step_size=1000, gamma=0.5)

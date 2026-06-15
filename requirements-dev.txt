@@ -1,0 +1,8 @@
+# Development dependencies (install with: pip install -r requirements-dev.txt)
+# Runtime dependencies live in requirements.txt / pyproject.toml.
+-r requirements.txt
+
+pytest>=7.4
+pytest-cov>=4.1
+ruff>=0.4
+pre-commit>=3.5

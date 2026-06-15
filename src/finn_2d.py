@@ -1,13 +1,41 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 2D FINN for Multi-Asset (Basket) Option Pricing
 
 Solves the 2D Black-Scholes PDE for basket options on two correlated assets.
 """
 
+from typing import Optional
+
+import numpy as np
 import torch
 import torch.nn as nn
-import numpy as np
-from typing import Tuple, Optional
+
+
+def _bs_call_torch(S: torch.Tensor, K: float, tau: torch.Tensor,
+                   r: float, sigma: float) -> torch.Tensor:
+    """
+    Black-Scholes European call price, evaluated with torch ops.
+
+    Used to impose the *exact* degenerate-boundary value of a 2D basket option
+    (when one asset hits zero the basket collapses to a 1D call on the other
+    leg). ``S`` and ``tau`` are tensors; the result needs no gradients (it is a
+    training target), so this is intentionally autograd-free in spirit.
+    """
+    eps = 1e-8
+    tau = torch.clamp(tau, min=eps)
+    sqrt_tau = torch.sqrt(tau)
+    S_safe = torch.clamp(S, min=eps)
+    d1 = (torch.log(S_safe / K) + (r + 0.5 * sigma ** 2) * tau) / (sigma * sqrt_tau)
+    d2 = d1 - sigma * sqrt_tau
+    def cdf(x):
+        return 0.5 * (1.0 + torch.erf(x / np.sqrt(2.0)))
+    call = S_safe * cdf(d1) - K * torch.exp(-r * tau) * cdf(d2)
+    # below the strike-less regime the formula is valid; clamp tiny negatives
+    return torch.clamp(call, min=0.0)
 
 
 class BlackScholesFINN2D(nn.Module):
@@ -194,17 +222,20 @@ class BlackScholesFINN2D(nn.Module):
             's2_max': S2 = S2_max boundary
         """
         V_pred = self.forward(S1_bc, S2_bc, t_bc)
-        
+
         if bc_type == 's1_zero':
-            # At S1 = 0, only asset 2 contributes
-            # This is like a 1D option on w2*S2
-            # Approximate: V ≈ 0 for basket call (conservative)
-            V_true = torch.zeros_like(V_pred)
-            
+            # At S1 = 0 the basket collapses to a 1D European call on the
+            # surviving leg w2*S2 (GBM with vol sigma2), NOT zero.
+            T_remaining = self.T - t_bc
+            V_true = _bs_call_torch(self.w2 * S2_bc, self.K, T_remaining,
+                                    self.r, self.sigma2)
+
         elif bc_type == 's2_zero':
-            # At S2 = 0, only asset 1 contributes
-            V_true = torch.zeros_like(V_pred)
-            
+            # At S2 = 0 the basket collapses to a 1D European call on w1*S1.
+            T_remaining = self.T - t_bc
+            V_true = _bs_call_torch(self.w1 * S1_bc, self.K, T_remaining,
+                                    self.r, self.sigma1)
+
         elif bc_type == 's1_max':
             # At S1 = S1_max (large), basket is deep ITM
             T_remaining = self.T - t_bc
@@ -231,31 +262,42 @@ def generate_collocation_points_2d(
     S1_max: float,
     S2_max: float,
     T: float,
-    method: str = 'lhs'
+    method: str = 'lhs',
+    seed: Optional[int] = None
 ) -> dict:
     """
     Generate collocation points for 2D FINN training.
-    
+
     Returns dict with:
         - interior: (S1, S2, t) for PDE residual
         - terminal: (S1, S2) at t=T for IC
         - boundary_s1_zero, boundary_s2_zero, etc. for BCs
+
+    Parameters:
+        seed: when given, makes both the Latin-Hypercube samplers and the
+            uniform/boundary draws deterministic. scipy's QMC samplers do NOT
+            consult numpy's global RNG, so the seed must be threaded explicitly.
     """
+    if seed is not None:
+        np.random.seed(seed)
+
     if method == 'lhs':
         from scipy.stats import qmc
-        sampler = qmc.LatinHypercube(d=3)
-        
+        sampler = qmc.LatinHypercube(d=3, seed=seed)
+
         # Interior points (avoid boundaries slightly)
         interior_samples = sampler.random(n=n_interior)
         S1_int = interior_samples[:, 0] * (S1_max * 0.95 - 1) + 1
         S2_int = interior_samples[:, 1] * (S2_max * 0.95 - 1) + 1
         t_int = interior_samples[:, 2] * (T * 0.99 - 0.01) + 0.01
-        
-        # Terminal points (at t = T)
-        terminal_samples = qmc.LatinHypercube(d=2).random(n=n_terminal)
+
+        # Terminal points (at t = T). Offset the seed so the two samplers are
+        # not perfectly correlated while staying deterministic.
+        term_seed = None if seed is None else seed + 1
+        terminal_samples = qmc.LatinHypercube(d=2, seed=term_seed).random(n=n_terminal)
         S1_term = terminal_samples[:, 0] * S1_max
         S2_term = terminal_samples[:, 1] * S2_max
-        
+
     else:  # uniform
         S1_int = np.random.uniform(1, S1_max * 0.95, n_interior)
         S2_int = np.random.uniform(1, S2_max * 0.95, n_interior)

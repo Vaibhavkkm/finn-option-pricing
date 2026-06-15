@@ -1,0 +1,30 @@
+name: Feature request
+description: Propose a new model, method, or improvement
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: motivation
+    attributes:
+      label: Motivation
+      description: What problem would this solve? What model / payoff / method is missing?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed approach
+      description: Sketch the method. Cite the relevant paper(s) if applicable.
+    validations:
+      required: true
+  - type: textarea
+    id: validation
+    attributes:
+      label: How would it be validated?
+      description: What closed-form limit, benchmark, or reference would prove it correct?
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contribution
+      options:
+        - label: I would be willing to work on this and open a pull request.

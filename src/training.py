@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 FINN Training Module
 
@@ -5,19 +9,19 @@ Complete training pipeline with Adam + L-BFGS optimization,
 learning rate scheduling, loss logging, and model checkpointing.
 """
 
+import time
+from pathlib import Path
+from typing import Optional
+
 import torch
 import torch.optim as optim
-import numpy as np
-import time
-from typing import Optional
-from pathlib import Path
 
 from .finn import (
-    BlackScholesFINN, 
-    generate_collocation_points, 
+    BlackScholesFINN,
     generate_boundary_points,
-    count_parameters
+    generate_collocation_points,
 )
+from .utils import count_parameters, get_device, set_seed
 
 
 def train_finn(model: BlackScholesFINN, n_collocation: int = 5000, n_ic: int = 500,
@@ -53,25 +57,18 @@ def train_finn(model: BlackScholesFINN, n_collocation: int = 5000, n_ic: int = 5
         dict with training history and final metrics
     """
     if device is None:
-        # M1/M2 Mac uses MPS, NVIDIA uses CUDA
-        if torch.backends.mps.is_available():
-            device = torch.device("mps")
-        elif torch.cuda.is_available():
-            device = torch.device("cuda")
-        else:
-            device = torch.device("cpu")
-    
+        device = get_device()
+
     model = model.to(device)
-    
-    torch.manual_seed(seed)
-    np.random.seed(seed)
-    
+
+    set_seed(seed)
+
     # generate training points
     S_range = (1e-6, model.S_max)
     t_range = (0, model.T)
-    
+
     S_pde, t_pde = generate_collocation_points(
-        n_collocation, S_range, t_range, sampling_method, seed
+        n_collocation, S_range, t_range, sampling_method, seed, K=model.K
     )
     S_pde, t_pde = S_pde.to(device), t_pde.to(device)
     
@@ -115,7 +112,7 @@ def train_finn(model: BlackScholesFINN, n_collocation: int = 5000, n_ic: int = 5
         
         loss.backward()
         optimizer.step()
-        scheduler.step(loss)
+        scheduler.step(loss.item())
         
         if epoch % log_interval == 0:
             elapsed = time.time() - start_time
@@ -201,7 +198,7 @@ def train_finn(model: BlackScholesFINN, n_collocation: int = 5000, n_ic: int = 5
     total_time = time.time() - start_time
     
     if verbose:
-        print(f"\nTraining complete!")
+        print("\nTraining complete!")
         print(f"  Final loss: {final_dict['total']:.2e}")
         print(f"  Total time: {total_time:.1f}s")
     
@@ -248,31 +245,26 @@ def train_with_resampling(model: BlackScholesFINN, n_collocation: int = 5000,
         training history dict
     """
     if device is None:
-        # M1/M2 Mac uses MPS, NVIDIA uses CUDA
-        if torch.backends.mps.is_available():
-            device = torch.device("mps")
-        elif torch.cuda.is_available():
-            device = torch.device("cuda")
-        else:
-            device = torch.device("cpu")
-    
+        device = get_device()
+
+    set_seed(seed)
     model = model.to(device)
     optimizer = optim.Adam(model.parameters(), lr=adam_lr)
-    
+
     S_range = (1e-6, model.S_max)
     t_range = (0, model.T)
-    
+
     history = {"epoch": [], "loss_total": []}
     start_time = time.time()
-    
+
     current_seed = seed
-    
+
     for epoch in range(total_epochs):
         # resample periodically
         if epoch % resample_interval == 0:
             current_seed += 1
             S_pde, t_pde = generate_collocation_points(
-                n_collocation, S_range, t_range, sampling_method, current_seed
+                n_collocation, S_range, t_range, sampling_method, current_seed, K=model.K
             )
             S_pde, t_pde = S_pde.to(device), t_pde.to(device)
             
@@ -352,20 +344,14 @@ def train_finn_2d(
         dict with training history and metrics
     """
     from .finn_2d import generate_collocation_points_2d, to_tensor
-    
+
     if device is None:
-        if torch.backends.mps.is_available():
-            device = torch.device("mps")
-        elif torch.cuda.is_available():
-            device = torch.device("cuda")
-        else:
-            device = torch.device("cpu")
-    
+        device = get_device()
+
     model = model.to(device)
-    
-    torch.manual_seed(seed)
-    np.random.seed(seed)
-    
+
+    set_seed(seed)
+
     # Generate collocation points
     points = generate_collocation_points_2d(
         n_interior=n_interior,
@@ -374,7 +360,8 @@ def train_finn_2d(
         S1_max=model.S1_max,
         S2_max=model.S2_max,
         T=model.T,
-        method=sampling_method
+        method=sampling_method,
+        seed=seed,
     )
     
     # Convert to tensors
@@ -473,7 +460,7 @@ def train_finn_2d(
         loss, loss_dict = compute_loss()
         loss.backward()
         optimizer.step()
-        scheduler.step(loss)
+        scheduler.step(loss.item())
         
         if epoch % log_interval == 0:
             elapsed = time.time() - start_time
@@ -534,7 +521,7 @@ def train_finn_2d(
     model.train()
     
     if verbose:
-        print(f"\nTraining complete!")
+        print("\nTraining complete!")
         print(f"  Final loss: {final_loss_dict['total']:.2e}")
         print(f"  Total time: {total_time:.1f}s")
     

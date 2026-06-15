@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+title: "FINN: Finance-Informed Neural Networks for Option Pricing"
+message: "If you use this software, please cite it using these metadata."
+type: software
+authors:
+  - family-names: Mangroliya
+    given-names: Vaibhav
+repository-code: "https://github.com/Vaibhavkkm/finn-option-pricing"
+url: "https://github.com/Vaibhavkkm/finn-option-pricing"
+abstract: >-
+  A mesh-free deep-learning framework for solving Black-Scholes-type partial
+  differential equations, with applications to European and American option
+  pricing, stochastic volatility (Heston), jump diffusion (Merton),
+  high-dimensional basket options, inverse volatility calibration, and
+  transform-based (COS / Carr-Madan) and SABR benchmarks. Physics-informed
+  neural networks embed the governing PDE directly in the loss, achieving O(1)
+  memory complexity independent of dimension.
+keywords:
+  - physics-informed neural networks
+  - option pricing
+  - Black-Scholes
+  - Heston model
+  - quantitative finance
+  - scientific machine learning
+license: AGPL-3.0-or-later
+version: 1.1.0
+date-released: "2026-06-15"

@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Visualization Module
 
@@ -5,12 +9,11 @@ Publication-quality plotting functions for all project figures.
 Includes surface plots, heatmaps, convergence plots, and comparisons.
 """
 
-import numpy as np
-import matplotlib.pyplot as plt
+from typing import Dict, List, Optional, Tuple
+
 import matplotlib.colors as mcolors
-from mpl_toolkits.mplot3d import Axes3D
-from typing import Optional, List, Tuple, Dict
-import seaborn as sns
+import matplotlib.pyplot as plt
+import numpy as np
 
 # nice defaults for publication figures
 plt.rcParams.update({
@@ -207,7 +210,7 @@ def plot_convergence_architecture(results: Dict, metric: str = 'L2_error',
                         s=100, alpha=0.8, edgecolors='white')
     
     # annotations
-    for i, (n, e, l, neu) in enumerate(zip(n_params, errors, layers, neurons)):
+    for _i, (n, e, l, neu) in enumerate(zip(n_params, errors, layers, neurons)):
         ax.annotate(f'{l}×{neu}', (n, e), textcoords='offset points',
                    xytext=(5, 5), fontsize=8)
     
