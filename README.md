@@ -1,156 +1,173 @@
-# FINN: Finance-Informed Neural Networks for Option Pricing
+# FINN — Finance-Informed Neural Networks for Option Pricing
 
-A mesh-free deep learning framework for solving Black-Scholes type PDEs with applications to option pricing, stochastic volatility, and high-dimensional basket options.
+[![License: AGPL v3](https://img.shields.io/badge/License-AGPL_v3-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![CI](https://github.com/Vaibhavkkm/finn-option-pricing/actions/workflows/ci.yml/badge.svg)](https://github.com/Vaibhavkkm/finn-option-pricing/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-100%2B-brightgreen.svg)](tests/)
+[![Code style: ruff](https://img.shields.io/badge/lint-ruff-261230.svg)](https://github.com/astral-sh/ruff)
+
+A mesh-free deep-learning framework for solving Black-Scholes-type PDEs, with
+applications to European **and American** options, stochastic volatility
+(Heston), **jump diffusion (Merton PIDE)**, high-dimensional basket options,
+inverse volatility calibration, and transform-based (**COS / Carr-Madan**) and
+**SABR** benchmarks.
+
+> **Open & contribution-first.** FINN is licensed under **AGPL-3.0**. You are
+> encouraged to **fork it and contribute improvements back here** — please don't
+> just clone it and present the work as your own. See
+> [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Overview
 
-Traditional numerical methods for option pricing (finite difference, finite elements) suffer from the **curse of dimensionality** - memory and computation scale exponentially with the number of underlying assets. FINN solves this by embedding the governing PDE directly into a neural network loss function, achieving O(1) memory complexity regardless of dimension.
+Traditional grid methods for option pricing (finite difference, finite elements)
+suffer from the **curse of dimensionality**: memory and computation scale
+exponentially with the number of underlying assets. A physics-informed neural
+network embeds the governing PDE directly into the training loss and is solved by
+automatic differentiation, achieving effectively **O(1) memory** regardless of
+dimension.
 
-**Key Results:**
-- 5D basket option: FD needs 74.5 GB → FINN needs 0.3 MB (**247,000× improvement**)
-- 10D basket option: FD is **impossible** → FINN works seamlessly
-- Inverse calibration: Recovers volatility with 0.05% error
+The mathematics — derivations, models, and the numerical methods — is documented
+in **[docs/THEORY.md](docs/THEORY.md)**.
 
-## Key Contributions
+**Illustrative results** (vs. analytical / Monte-Carlo / finite-difference
+references; reproduced by the notebooks):
 
-1. **Fourier Feature Networks** (`finn_fourier.py`)
-   - Random Fourier feature encoding for better high-frequency learning
-   - Adaptive activation functions with learnable scaling
-   
-2. **Deep BSDE Comparison** (`deep_bsde.py`)
-   - First systematic comparison: FINN vs Deep BSDE for Black-Scholes
-   
-3. **High-Dimensional Scaling** (`finn_high_dim.py`)
-   - Dimension-agnostic architecture supporting 5D, 10D, 20D+ baskets
-   - Residual connections and layer normalization for stability
+| Problem | Accuracy | Reference |
+|---|---|---|
+| 1D European | ~0.2% relative L2 | analytical Black-Scholes |
+| 2D basket | ~0.1 MAE | Monte-Carlo |
+| Inverse calibration | recovers σ within ~0.05% | known σ |
+| Heston | ~0.08% | characteristic-function / COS |
+| 5D basket | FD needs ~74.5 GB → FINN ~0.3 MB | memory scaling |
+| 10D+ basket | FD infeasible → FINN runs | memory scaling |
 
-4. **Heston Stochastic Volatility** (`finn_heston.py`)
-   - 2D PDE solver for stochastic variance models
-   - Validated against semi-analytical characteristic function method
+## What's inside
 
-## Project Structure
+**Core solvers & references**
+- `analytical.py` — closed-form Black-Scholes prices and Greeks
+- `finn.py` — 1D Black-Scholes FINN
+- `finn_2d.py` — 2D correlated basket option
+- `finn_high_dim.py`, `finn_extreme_high_dim.py` — N-dimensional baskets (5D–100D)
+- `finite_difference.py` — Crank-Nicolson & explicit FD baselines
+- `monte_carlo.py` — European/basket Monte-Carlo references
+- `training.py`, `evaluation.py`, `visualization.py`, `utils.py`
 
-```
-black_scholes_finn/
-├── src/                              # Core modules
-│   ├── finn.py                       # 1D Black-Scholes FINN
-│   ├── finn_2d.py                    # 2D basket option
-│   ├── finn_fourier.py               # Fourier feature networks
-│   ├── finn_heston.py                # Heston stochastic volatility
-│   ├── finn_high_dim.py              # N-dimensional scaling
-│   ├── finn_extreme_high_dim.py      # 50D/100D with sparse attention
-│   ├── deep_bsde.py                  # Deep BSDE baseline
-│   ├── inverse_calibration.py        # Volatility calibration
-│   ├── analytical.py                  # Black-Scholes formulas
-│   ├── finite_difference.py           # Crank-Nicolson solver
-│   └── monte_carlo.py                 # MC simulation
-├── notebooks/
-│   ├── 01_analytical_solution.ipynb   # Verify formulas
-│   ├── 02_pinn_training.ipynb         # Train 1D FINN
-│   ├── 03_convergence_analysis.ipynb  # Convergence studies
-│   ├── 04_method_comparison.ipynb     # FINN vs FD vs MC
-│   ├── 05_results_visualization.ipynb # Generate figures
-│   ├── 06_2d_basket_option.ipynb      # 2D basket with correlation
-│   ├── 07_inverse_calibration.ipynb   # Learn σ from prices
-│   ├── 08_heston_stochastic_vol.ipynb # Heston model
-│   ├── 09_novel_architectures.ipynb   # FourierFINN vs DeepBSDE
-│   ├── 10_high_dim_scaling.ipynb      # 5D, 10D experiments
-│   └── 11_extreme_high_dim.ipynb      # Dimension scaling analysis
-├── figures/                           # Generated plots
-├── results/                           # Saved models
-└── requirements.txt
-```
+**Stochastic volatility, jumps, smiles**
+- `finn_heston.py`, `heston_analytical.py` — Heston model (PINN + semi-analytical)
+- `jump_diffusion.py` — Merton jumps: closed-form series **and** a PIDE network
+- `sabr.py` — SABR (Hagan implied-vol expansion + Black-76)
+- `local_volatility.py` — Dupire local volatility from a call surface
+
+**Methods & tooling**
+- `fourier_pricing.py` — COS (Fang-Oosterlee) and Carr-Madan FFT pricers
+- `american.py` — American options via Crank-Nicolson + Projected SOR (LCP)
+- `deep_bsde.py` — Deep BSDE baseline (E, Han, Jentzen 2017)
+- `greeks_autodiff.py` — Greeks of any FINN via automatic differentiation
+- `adaptive.py` — self-adaptive loss weights, residual-adaptive refinement,
+  causal training, and exact-constraint architectures
+- `inverse_calibration.py`, `market_data.py` — implied-vol calibration utilities
 
 ## Installation
 
+Requires **Python 3.10–3.12**.
+
 ```bash
-git clone <repo-url>
-cd black_scholes_finn
-python -m venv venv
-source venv/bin/activate  # Windows: venv\Scripts\activate
-pip install -r requirements.txt
+git clone https://github.com/Vaibhavkkm/finn-option-pricing.git
+cd finn-option-pricing
+
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+
+# Editable install (add the dev extras for tests/lint, notebooks for Jupyter)
+pip install -e ".[dev,notebooks]"
 ```
 
-## Quick Start
+GPU/accelerator selection is automatic (CUDA → Apple-Silicon MPS → CPU) via
+`src.utils.get_device`.
+
+## Quick start
 
 ```python
 import torch
 from src.finn import BlackScholesFINN
 from src.training import train_finn
+from src.utils import get_device, set_seed
 
-# Create model
-model = BlackScholesFINN(K=100, r=0.05, sigma=0.2, T=1.0, S_max=200)
+set_seed(0)
+model = BlackScholesFINN(K=100, r=0.05, sigma=0.2, T=1.0, S_max=200, seed=0)
+train_finn(model, n_collocation=5000, adam_epochs=5000, device=get_device())
 
-# Train
-result = train_finn(model, n_collocation=5000, adam_epochs=5000)
-
-# Price an option
-S = torch.tensor([[100.0]])
-t = torch.tensor([[0.0]])
-price = model(S, t)
+price = model(torch.tensor([[100.0]]), torch.tensor([[0.0]]))
 print(f"Option price: {price.item():.4f}")
 ```
 
-## Key Features
-
-### 1. Mesh-Free Solution
-No grid required. FINN samples random collocation points and enforces the PDE everywhere through automatic differentiation.
-
-### 2. Physics-Informed Loss
-```
-L = λ_pde·||PDE residual||² + λ_ic·||terminal condition||² + λ_bc·||boundary||²
-```
-
-### 3. Hardware Acceleration
-Supports Apple Silicon (MPS), NVIDIA CUDA, and CPU. Automatic device selection:
 ```python
-device = torch.device('mps' if torch.backends.mps.is_available() 
-                      else ('cuda' if torch.cuda.is_available() else 'cpu'))
+# Closed-form references and advanced models
+from src.analytical import black_scholes_call
+from src.jump_diffusion import merton_jump_call
+from src.american import american_put_psor
+from src.fourier_pricing import cos_heston_call
+
+black_scholes_call(100, 100, 1.0, 0.05, 0.2)                         # 10.4506
+merton_jump_call(100, 100, 1.0, 0.05, 0.2, lam=0.5, mu_j=-0.1, sigma_j=0.15)
+S, V0 = american_put_psor(300, 100, 1.0, 0.05, 0.2, n_S=300, n_t=200)
+cos_heston_call(100, 100, 1.0, 0.05, 0.04, kappa=2, theta=0.04, sigma=0.3, rho=-0.7)
 ```
 
-## Results
+## Notebooks
 
-| Model | Error | Training Time | Notes |
-|-------|-------|---------------|-------|
-| 1D European | 0.21% L2 | 3-4 min | vs analytical |
-| 2D Basket | 0.14 MAE | 10-15 min | vs Monte Carlo |
-| Inverse Calibration | 0.05% σ | 2-3 min | 21 options |
-| 5D Basket | ~0.5 MAE | 15-20 min | vs Monte Carlo |
-| Heston | 0.08% | 5-8 min | vs semi-analytical |
+Eleven numbered notebooks under `notebooks/` reproduce every experiment and
+figure, in order (`01_analytical_solution` → `11_extreme_high_dimensional`). Run
+`jupyter notebook` and execute them top to bottom.
 
-## Running Notebooks
+## Testing
+
+A deterministic, CPU-only test suite validates every module against closed-form
+limits, finite-difference, and Monte-Carlo references.
 
 ```bash
-jupyter notebook
-# Run notebooks 01-10 in order
-# Total time: ~45-60 min (first run) or ~10 min (with saved models)
+make test           # full suite
+make test-fast      # skip the slow training / large-simulation tests
+make lint           # ruff
 ```
 
-## Dependencies
+## Contributing
 
-- Python 3.10+
-- PyTorch 2.0+
-- NumPy, SciPy, Matplotlib
-- Jupyter
+Contributions are very welcome — bug reports (especially numerical-correctness
+issues), new models, tests, and documentation. The short version:
+
+1. **Fork**, branch, and make focused changes.
+2. Add or update **tests** that pin any numerical change to a reference.
+3. Run `make all`, update `CHANGELOG.md`, and open a PR **against this repo**.
+
+Please read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[Code of Conduct](CODE_OF_CONDUCT.md). All copies and derivatives must keep the
+existing copyright/attribution under the AGPL.
 
 ## Citation
 
-If you use this code in your research:
+If you use FINN in your research, please cite it (see [CITATION.cff](CITATION.cff)):
 
 ```bibtex
-@software{finn2024,
-  title={FINN: Finance-Informed Neural Networks for Option Pricing},
-  author={Mangroliya Vaibhav},
-  year={2025},
-  url={https://github.com/Vaibhavkkm/finn-option-pricing}
+@software{finn_option_pricing,
+  title  = {FINN: Finance-Informed Neural Networks for Option Pricing},
+  author = {Mangroliya, Vaibhav},
+  year   = {2026},
+  url    = {https://github.com/Vaibhavkkm/finn-option-pricing},
+  note   = {Version 1.1.0}
 }
 ```
 
 ## License
 
-MIT License
+Distributed under the **GNU Affero General Public License v3.0 or later**. See
+[LICENSE](LICENSE) and [NOTICE](NOTICE). In short: you may use, study, modify,
+and share this software, but any distributed **or network-hosted** derivative
+must remain open source under the AGPL and must preserve attribution to the
+original author.
 
 ## Acknowledgments
 
-- Course: Advanced Discretization Methods
-- Framework inspired by Physics-Informed Neural Networks (Raissi et al., 2019)
+Inspired by the physics-informed neural network framework of Raissi, Perdikaris &
+Karniadakis (2019) and the broader scientific-machine-learning and quantitative-
+finance literature cited in [docs/THEORY.md](docs/THEORY.md).
