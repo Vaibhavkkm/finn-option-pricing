@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 High-Dimensional FINN for N-Asset Basket Options
 
@@ -12,11 +16,11 @@ The N-dimensional Black-Scholes PDE:
     ∂V/∂t + ΣΣ ½ρᵢⱼσᵢσⱼSᵢSⱼ∂²V/∂Sᵢ∂Sⱼ + Σr·Sᵢ∂V/∂Sᵢ - rV = 0
 """
 
+from typing import List, Tuple
+
+import numpy as np
 import torch
 import torch.nn as nn
-import numpy as np
-from typing import List, Tuple, Optional
-import time
 
 
 class PositionalEncoding(nn.Module):
@@ -90,7 +94,7 @@ class HighDimFINN(nn.Module):
         input_dim = n_assets + 1
         
         # Build network with residual connections for deep networks
-        layer_sizes = [input_dim] + [neurons_per_layer] * hidden_layers + [1]
+        [input_dim] + [neurons_per_layer] * hidden_layers + [1]
         
         self.input_layer = nn.Linear(input_dim, neurons_per_layer)
         self.hidden_layers = nn.ModuleList([
@@ -135,7 +139,7 @@ class HighDimFINN(nn.Module):
         x = self.layer_norms[0](x)
         
         # Hidden layers with residual connections
-        for i, (layer, norm) in enumerate(zip(self.hidden_layers, self.layer_norms[1:])):
+        for _i, (layer, norm) in enumerate(zip(self.hidden_layers, self.layer_norms[1:])):
             residual = x
             x = torch.tanh(layer(x))
             x = norm(x)
@@ -180,22 +184,23 @@ class HighDimFINN(nn.Module):
         diffusion = torch.zeros(batch_size, 1, device=S.device)
         
         for i in range(self.n_assets):
-            # Diagonal: ½σᵢ²Sᵢ² ∂²V/∂Sᵢ²
             V_Si = V_S[:, i:i+1]
-            V_SiSi = torch.autograd.grad(
+
+            # Full Hessian row [∂²V/∂Sᵢ∂S₀, ..., ∂²V/∂Sᵢ∂S_{n-1}] computed ONCE,
+            # then sliced for both the diagonal and every cross term. This turns
+            # the previous O(n²) backward passes into O(n) with identical values.
+            hessian_row_i = torch.autograd.grad(
                 V_Si, S, grad_outputs=torch.ones_like(V_Si),
                 create_graph=True, retain_graph=True
-            )[0][:, i:i+1]
-            
+            )[0]
+
+            # Diagonal: ½σᵢ²Sᵢ² ∂²V/∂Sᵢ²
+            V_SiSi = hessian_row_i[:, i:i+1]
             diffusion = diffusion + 0.5 * self.sigma_vec[i]**2 * S[:, i:i+1]**2 * V_SiSi
-            
+
             # Off-diagonal: ρᵢⱼσᵢσⱼSᵢSⱼ ∂²V/∂Sᵢ∂Sⱼ (for j > i)
             for j in range(i+1, self.n_assets):
-                V_SiSj = torch.autograd.grad(
-                    V_Si, S, grad_outputs=torch.ones_like(V_Si),
-                    create_graph=True, retain_graph=True
-                )[0][:, j:j+1]
-                
+                V_SiSj = hessian_row_i[:, j:j+1]
                 cross_term = self.rho[i, j] * self.sigma_vec[i] * self.sigma_vec[j]
                 diffusion = diffusion + cross_term * S[:, i:i+1] * S[:, j:j+1] * V_SiSj
         
@@ -293,7 +298,7 @@ if __name__ == "__main__":
     # FD memory estimate
     fd_memory = estimate_fd_memory(n_assets)
     print(f"\nFinite Difference would require: {fd_memory:.1f} GB")
-    print(f"(Impossible for n > 4!)")
+    print("(Impossible for n > 4!)")
     
     # Monte Carlo
     print("\nMonte Carlo pricing (100k paths)...")

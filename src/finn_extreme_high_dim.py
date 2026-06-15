@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Extreme High-Dimensional FINN for 50D/100D Basket Options
 
@@ -10,11 +14,11 @@ Contributions for extreme dimensions:
 These techniques are NOT in standard PINN literature!
 """
 
+from typing import List, Tuple
+
+import numpy as np
 import torch
 import torch.nn as nn
-import numpy as np
-from typing import List, Tuple, Optional
-import time
 
 
 class SparseAttention(nn.Module):
@@ -54,7 +58,7 @@ class SparseAttention(nn.Module):
         S: (batch, n_assets) stock prices
         Returns: (batch, n_assets) attended features
         """
-        batch_size = S.shape[0]
+        S.shape[0]
         
         # Embed each asset
         S_embed = self.asset_embed(S.unsqueeze(-1))  # (batch, n_assets, embed_dim)
@@ -82,9 +86,13 @@ class VarianceReducedSampler:
         self.n_assets = n_assets
         self.K = K
         self.S_max = S_max
-        
-        # ATM region is most important
-        self.atm_weight = K / n_assets  # Per-asset weight for ATM basket
+
+        # ATM region is most important. For an equal-weighted basket
+        # (weights sum to 1) the payoff max(mean(Sᵢ) - K, 0) is at-the-money
+        # when each asset sits near K, so center per-asset sampling at K
+        # (NOT K/n_assets, which would be deeply out-of-the-money).
+        self.atm_center = K
+        self.atm_spread = 0.2 * K
     
     def sample(self, n_points: int, device: torch.device) -> Tuple[torch.Tensor, torch.Tensor]:
         """
@@ -100,8 +108,8 @@ class VarianceReducedSampler:
         S_uniform = torch.rand(n_uniform, self.n_assets, device=device) * self.S_max
         w_uniform = torch.ones(n_uniform, 1, device=device)
         
-        # ATM-focused (near strike/n_assets per asset)
-        S_atm = torch.randn(n_atm, self.n_assets, device=device) * 20 + self.atm_weight
+        # ATM-focused (each asset near the strike → basket mean ≈ K)
+        S_atm = torch.randn(n_atm, self.n_assets, device=device) * self.atm_spread + self.atm_center
         S_atm = torch.clamp(S_atm, 1.0, self.S_max)
         w_atm = torch.ones(n_atm, 1, device=device) * 2.0  # Higher weight
         
@@ -172,7 +180,7 @@ class ExtremeHighDimFINN(nn.Module):
         
         self.hidden_layers = nn.ModuleList()
         self.hidden_norms = nn.ModuleList()
-        for i in range(n_layers):
+        for _i in range(n_layers):
             self.hidden_layers.append(nn.Linear(hidden_dim, hidden_dim))
             self.hidden_norms.append(nn.LayerNorm(hidden_dim))
         
@@ -219,6 +227,52 @@ class ExtremeHighDimFINN(nn.Module):
     def basket_payoff(self, S: torch.Tensor) -> torch.Tensor:
         weighted_sum = torch.sum(S * self.weight_vec, dim=1, keepdim=True)
         return torch.maximum(weighted_sum - self.K, torch.zeros_like(weighted_sum))
+
+    def pde_residual(self, S: torch.Tensor, t: torch.Tensor) -> torch.Tensor:
+        """
+        N-dimensional Black-Scholes PDE residual under equicorrelation.
+
+        Implements
+            ∂V/∂t + Σᵢ r·Sᵢ·∂V/∂Sᵢ
+                  + ½ ΣᵢΣⱼ ρᵢⱼ σᵢ σⱼ Sᵢ Sⱼ ∂²V/∂Sᵢ∂Sⱼ − r·V = 0
+        with ρᵢⱼ = ``self.rho`` for i≠j and 1 on the diagonal (the equicorrelated
+        structure used by this model and by ``monte_carlo_high_dim``).
+
+        Without this method the class was a "FINN" in name only — it could not be
+        trained on the PDE residual the way the other models in this package are.
+        Each Hessian row is computed once and sliced (O(n) backward passes), so
+        this stays tractable even in high dimensions.
+        """
+        S = S.requires_grad_(True)
+        t = t.requires_grad_(True)
+
+        V = self.forward(S, t)
+        ones = torch.ones_like(V)
+
+        V_t = torch.autograd.grad(V, t, grad_outputs=ones, create_graph=True)[0]
+        V_S = torch.autograd.grad(V, S, grad_outputs=ones, create_graph=True)[0]
+
+        # Drift: Σᵢ r·Sᵢ·∂V/∂Sᵢ
+        drift = self.r * torch.sum(S * V_S, dim=1, keepdim=True)
+
+        # Diffusion (diagonal + equicorrelated cross terms)
+        diffusion = torch.zeros_like(V)
+        for i in range(self.n_assets):
+            V_Si = V_S[:, i:i + 1]
+            hessian_row_i = torch.autograd.grad(
+                V_Si, S, grad_outputs=torch.ones_like(V_Si),
+                create_graph=True, retain_graph=True
+            )[0]
+
+            V_SiSi = hessian_row_i[:, i:i + 1]
+            diffusion = diffusion + 0.5 * self.sigma_vec[i] ** 2 * S[:, i:i + 1] ** 2 * V_SiSi
+
+            for j in range(i + 1, self.n_assets):
+                V_SiSj = hessian_row_i[:, j:j + 1]
+                cross = self.rho * self.sigma_vec[i] * self.sigma_vec[j]
+                diffusion = diffusion + cross * S[:, i:i + 1] * S[:, j:j + 1] * V_SiSj
+
+        return V_t + diffusion + drift - self.r * V
 
 
 def monte_carlo_high_dim(
@@ -269,11 +323,14 @@ def monte_carlo_high_dim(
     
     payoff_pos = np.maximum(basket_pos - K, 0)
     payoff_neg = np.maximum(basket_neg - K, 0)
-    payoff = 0.5 * (payoff_pos + payoff_neg)  # Average
-    
+    payoff = 0.5 * (payoff_pos + payoff_neg)  # one antithetic-averaged sample each
+
+    # `payoff` has `half_paths` i.i.d. elements (each an antithetic-averaged
+    # estimator), so the standard error divides by sqrt(half_paths), not
+    # sqrt(n_paths) — the latter understates the error by ~sqrt(2).
     price = np.exp(-r * T) * np.mean(payoff)
-    std_err = np.exp(-r * T) * np.std(payoff) / np.sqrt(n_paths)
-    
+    std_err = np.exp(-r * T) * np.std(payoff) / np.sqrt(half_paths)
+
     return price, std_err
 
 
@@ -306,7 +363,7 @@ if __name__ == "__main__":
     print(f"{'='*60}")
     
     mem = estimate_memory_extreme(n_assets)
-    print(f"\nMemory comparison:")
+    print("\nMemory comparison:")
     print(f"  Finite Difference: {mem['fd_memory_str']} (IMPOSSIBLE!)")
     print(f"  FINN: {mem['finn_memory_mb']:.1f} MB")
     print(f"  Improvement: {mem['ratio']:.2e}x")

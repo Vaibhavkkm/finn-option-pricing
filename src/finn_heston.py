@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Heston Stochastic Volatility FINN Model
 
@@ -16,10 +20,11 @@ Parameters:
     r         = risk-free rate
 """
 
+from typing import Optional, Tuple
+
+import numpy as np
 import torch
 import torch.nn as nn
-import numpy as np
-from typing import Tuple, Optional
 from scipy.stats import qmc
 
 
@@ -177,36 +182,57 @@ def generate_heston_boundary_points(
     v_range: Tuple[float, float],
     t_range: Tuple[float, float],
     K: float,
+    r: float = 0.05,
+    T: Optional[float] = None,
     seed: int = 42
 ) -> dict:
     """
     Generate boundary/initial condition points for Heston.
-    
+
     BC1: Terminal condition at t=T (payoff)
     BC2: S=0 boundary (option worthless)
     BC3: v=0 boundary (reduces to Black-Scholes)
+    BC4: S=S_max boundary (deep ITM): V ≈ S_max - K·e^{-r(T-t)}
+
+    The deep-ITM (S=S_max) boundary is essential: for a call the solution is
+    dominated near and above the strike by the linear asymptote, and without it
+    the network is under-constrained exactly where the option has value. The
+    returned ``*_bc_smax`` / ``V_bc_smax`` tensors mirror the 1D Black-Scholes
+    generator so a training loop can add this term to its boundary loss.
+
+    Parameters:
+        r: risk-free rate (used for the deep-ITM discount factor)
+        T: maturity; defaults to ``t_range[1]`` when None
     """
     np.random.seed(seed)
-    
+
     S_min, S_max = S_range
     v_min, v_max = v_range
     t_min, t_max = t_range
-    
+    if T is None:
+        T = t_max
+
     # Terminal condition (t = T)
     S_ic = np.random.uniform(S_min, S_max, n_ic)
     v_ic = np.random.uniform(v_min, v_max, n_ic)
     V_ic = np.maximum(S_ic - K, 0)  # call payoff
-    
+
     # S = 0 boundary
     S_bc_s0 = np.full(n_bc, S_min + 1e-6)
     v_bc_s0 = np.random.uniform(v_min, v_max, n_bc)
     t_bc_s0 = np.random.uniform(t_min, t_max, n_bc)
-    
+
     # v = 0 boundary (Feller condition)
     S_bc_v0 = np.random.uniform(S_min, S_max, n_bc)
     v_bc_v0 = np.full(n_bc, v_min + 1e-6)
     t_bc_v0 = np.random.uniform(t_min, t_max, n_bc)
-    
+
+    # S = S_max boundary (deep ITM): V ≈ S_max - K·e^{-r(T - t)}
+    S_bc_smax = np.full(n_bc, S_max)
+    v_bc_smax = np.random.uniform(v_min, v_max, n_bc)
+    t_bc_smax = np.random.uniform(t_min, t_max, n_bc)
+    V_bc_smax = np.maximum(S_max - K * np.exp(-r * (T - t_bc_smax)), 0.0)
+
     return {
         # Terminal condition
         "S_ic": torch.tensor(S_ic, dtype=torch.float32).reshape(-1, 1),
@@ -220,6 +246,11 @@ def generate_heston_boundary_points(
         "S_bc_v0": torch.tensor(S_bc_v0, dtype=torch.float32).reshape(-1, 1),
         "v_bc_v0": torch.tensor(v_bc_v0, dtype=torch.float32).reshape(-1, 1),
         "t_bc_v0": torch.tensor(t_bc_v0, dtype=torch.float32).reshape(-1, 1),
+        # S=S_max boundary (deep ITM)
+        "S_bc_smax": torch.tensor(S_bc_smax, dtype=torch.float32).reshape(-1, 1),
+        "v_bc_smax": torch.tensor(v_bc_smax, dtype=torch.float32).reshape(-1, 1),
+        "t_bc_smax": torch.tensor(t_bc_smax, dtype=torch.float32).reshape(-1, 1),
+        "V_bc_smax": torch.tensor(V_bc_smax, dtype=torch.float32).reshape(-1, 1),
     }
 
 

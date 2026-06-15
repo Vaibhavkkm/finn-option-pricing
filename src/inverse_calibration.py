@@ -1,16 +1,19 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Inverse Calibration using Finance-Informed Neural Networks
 
 Learn implied volatility from market option prices by solving an inverse problem.
 """
 
+import time
+
+import numpy as np
 import torch
 import torch.nn as nn
 import torch.optim as optim
-import numpy as np
-import time
-from typing import Optional, Tuple
-from pathlib import Path
 
 
 class CalibrationFINN(nn.Module):
@@ -175,7 +178,7 @@ def train_calibration_finn(
     Returns:
         dict with training history and calibrated sigma
     """
-    from .finn import generate_collocation_points, generate_boundary_points
+    from .finn import generate_boundary_points, generate_collocation_points
     
     if device is None:
         device = torch.device('mps' if torch.backends.mps.is_available() else 'cpu')
@@ -305,7 +308,7 @@ def train_calibration_finn(
     final_sigma = model.sigma.item()
     
     if verbose:
-        print(f"\nCalibration complete!")
+        print("\nCalibration complete!")
         print(f"  Calibrated σ: {final_sigma:.4f}")
         print(f"  Total time: {total_time:.1f}s")
     
@@ -317,8 +320,8 @@ def train_calibration_finn(
 
 
 if __name__ == "__main__":
-    # Test calibration
-    from market_data import generate_synthetic_market_data
+    # Test calibration (run as a module: ``python -m src.inverse_calibration``)
+    from .market_data import generate_synthetic_market_data
     
     print("=" * 60)
     print("Testing Inverse Calibration FINN")
@@ -357,7 +360,8 @@ if __name__ == "__main__":
     result = train_calibration_finn(
         model,
         S_market=S,
-        t_market=T,  # Using maturity as t (at t=0, T_remaining = T)
+        K_market=K,
+        T_market=T,
         V_market=prices,
         n_collocation=2000,
         n_ic=200,
@@ -370,8 +374,8 @@ if __name__ == "__main__":
         log_interval=500
     )
     
-    print(f"\n" + "=" * 60)
-    print(f"Calibration Results:")
+    print("\n" + "=" * 60)
+    print("Calibration Results:")
     print(f"  True σ:       {true_sigma:.4f}")
     print(f"  Calibrated σ: {result['calibrated_sigma']:.4f}")
     print(f"  Error:        {abs(result['calibrated_sigma'] - true_sigma):.4f}")

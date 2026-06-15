@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Fourier Feature FINN -  Architecture for Option Pricing
 
@@ -11,11 +15,11 @@ This is a NOVEL contribution - Fourier features are not yet standard
 in financial PDE neural networks.
 """
 
+from typing import Optional
+
+import numpy as np
 import torch
 import torch.nn as nn
-import numpy as np
-from typing import Tuple, Optional
-from scipy.stats import qmc
 
 
 class FourierFeatureNetwork(nn.Module):
@@ -28,14 +32,21 @@ class FourierFeatureNetwork(nn.Module):
     where B is a random matrix drawn from N(0, σ²).
     """
     
-    def __init__(self, input_dim: int, mapping_size: int = 256, scale: float = 10.0):
+    def __init__(self, input_dim: int, mapping_size: int = 256, scale: float = 10.0,
+                 seed: Optional[int] = None):
         super().__init__()
         self.input_dim = input_dim
         self.mapping_size = mapping_size
         self.output_dim = mapping_size * 2
-        
-        # Random Fourier feature matrix (frozen during training)
-        B = torch.randn(input_dim, mapping_size) * scale
+
+        # Random Fourier feature matrix (frozen during training). B is the single
+        # most important determinant of this architecture's behaviour, so allow
+        # it to be seeded for reproducibility across model instances.
+        if seed is not None:
+            generator = torch.Generator().manual_seed(seed)
+            B = torch.randn(input_dim, mapping_size, generator=generator) * scale
+        else:
+            B = torch.randn(input_dim, mapping_size) * scale
         self.register_buffer('B', B)
     
     def forward(self, x: torch.Tensor) -> torch.Tensor:
@@ -83,21 +94,23 @@ class FourierFINN(nn.Module):
         neurons_per_layer: int = 64,
         fourier_features: int = 128,
         fourier_scale: float = 10.0,
-        adaptive_activation: bool = True
+        adaptive_activation: bool = True,
+        fourier_seed: Optional[int] = None
     ):
         super().__init__()
-        
+
         self.K = K
         self.r = r
         self.sigma = sigma
         self.T = T
         self.S_max = S_max
-        
+
         # Fourier feature encoding for 2D input (S, t)
         self.fourier = FourierFeatureNetwork(
-            input_dim=2, 
+            input_dim=2,
             mapping_size=fourier_features,
-            scale=fourier_scale
+            scale=fourier_scale,
+            seed=fourier_seed
         )
         
         # MLP on top of Fourier features
@@ -188,10 +201,11 @@ class FourierHestonFINN(nn.Module):
         hidden_layers: int = 5,
         neurons_per_layer: int = 64,
         fourier_features: int = 128,
-        fourier_scale: float = 10.0
+        fourier_scale: float = 10.0,
+        fourier_seed: Optional[int] = None
     ):
         super().__init__()
-        
+
         self.K = K
         self.r = r
         self.kappa = kappa
@@ -201,12 +215,13 @@ class FourierHestonFINN(nn.Module):
         self.T = T
         self.S_max = S_max
         self.v_max = v_max
-        
+
         # Fourier features for 3D input
         self.fourier = FourierFeatureNetwork(
             input_dim=3,
             mapping_size=fourier_features,
-            scale=fourier_scale
+            scale=fourier_scale,
+            seed=fourier_seed
         )
         
         input_size = self.fourier.output_dim
