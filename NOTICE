@@ -1,0 +1,29 @@
+FINN: Finance-Informed Neural Networks for Option Pricing
+Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+
+This program is free software: you can redistribute it and/or modify it under
+the terms of the GNU Affero General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option) any
+later version.
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A
+PARTICULAR PURPOSE. See the GNU Affero General Public License for more details.
+You should have received a copy of the license in the file named LICENSE; if
+not, see <https://www.gnu.org/licenses/>.
+
+-------------------------------------------------------------------------------
+ATTRIBUTION NOTICE
+
+This file records the authorship of FINN. If you fork, modify, redistribute, or
+run a modified version as a network service, the AGPL-3.0 requires that you:
+
+  1. Keep this NOTICE file and the copyright line(s) above intact.
+  2. Make your complete corresponding source code available under the AGPL-3.0,
+     including to users who interact with it only over a network.
+  3. Clearly state that you have made changes, and do not present this work as
+     your own original creation.
+
+You are warmly encouraged to contribute improvements back to the upstream
+project at https://github.com/Vaibhavkkm/finn-option-pricing rather than
+maintaining a private fork. See CONTRIBUTING.md.
