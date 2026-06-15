@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Finite Difference Method for Black-Scholes PDE
 
@@ -5,8 +9,10 @@ Crank-Nicolson scheme for baseline comparison.
 Second-order accurate in both space and time.
 """
 
-import numpy as np
+import warnings
 from typing import Tuple
+
+import numpy as np
 from scipy.linalg import solve_banded
 
 
@@ -137,11 +143,24 @@ def explicit_fd_bs(S_max: float, K: float, T: float, r: float, sigma: float,
     """
     Explicit finite difference scheme (simpler but needs small dt).
     
-    Stability requires: dt <= dS² / (σ² * S_max²)
-    
-    Mainly here for educational comparison.
+    Stability requires: dt <= dS² / (σ² * S_max²), i.e. n_t >= T·σ²·n_S².
+
+    Mainly here for educational comparison. If the requested ``n_t`` violates the
+    von Neumann stability bound, it is automatically increased (with a warning)
+    so the scheme does not diverge — the previous shipped defaults were unstable.
     """
-    dS = S_max / n_S
+    # von Neumann stability for this explicit stencil: dt <= 1/(sigma^2 * n_S^2).
+    n_t_min = int(np.ceil(T * sigma ** 2 * n_S ** 2)) + 1
+    if n_t < n_t_min:
+        warnings.warn(
+            f"explicit_fd_bs: n_t={n_t} violates the von Neumann stability bound "
+            f"for n_S={n_S}, sigma={sigma} (need n_t >= {n_t_min}); increasing "
+            f"n_t to {n_t_min} to keep the explicit scheme stable.",
+            stacklevel=2,
+        )
+        n_t = n_t_min
+
+    S_max / n_S
     dt = T / n_t
     
     S = np.linspace(0, S_max, n_S + 1)
@@ -205,7 +224,6 @@ def interpolate_fd_solution(S_query: np.ndarray, t_query: np.ndarray,
 
 
 if __name__ == "__main__":
-    import matplotlib.pyplot as plt
     
     # test
     S_max, K, T, r, sigma = 200, 100, 1.0, 0.05, 0.2

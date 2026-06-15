@@ -1,3 +1,7 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Monte Carlo Methods for Option Pricing
 
@@ -5,9 +9,10 @@ Provides reference solutions for basket options where no analytical formula exis
 Used to verify FINN accuracy for multi-asset options.
 """
 
-import numpy as np
-from typing import Tuple, Optional
 from dataclasses import dataclass
+from typing import Optional, Tuple
+
+import numpy as np
 
 
 @dataclass
@@ -130,21 +135,24 @@ def basket_option_mc_grid(
     n_S1: int = 20,
     n_S2: int = 20,
     n_paths: int = 50000,
+    option_type: str = "call",
     seed: Optional[int] = 42
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
     """
     Compute basket option prices on a grid using Monte Carlo.
-    
+
     This is used to generate reference data for FINN comparison.
-    
+
     Parameters:
         S1_range, S2_range: (min, max) for each stock price
         t_values: Array of time points
+        option_type: "call" or "put" (now correctly propagated)
         Other parameters same as basket_option_mc
-    
+
     Returns:
         S1_grid, S2_grid, t_grid, V_grid: Meshgrid arrays of prices
     """
+    is_call = option_type.lower() == "call"
     S1_vals = np.linspace(S1_range[0], S1_range[1], n_S1)
     S2_vals = np.linspace(S2_range[0], S2_range[1], n_S2)
     
@@ -164,14 +172,15 @@ def basket_option_mc_grid(
                 T_remaining = T - t
                 
                 if T_remaining <= 1e-10:
-                    # At maturity, use payoff directly
+                    # At maturity, use payoff directly (type-aware)
                     basket = w1 * S1_0 + w2 * S2_0
-                    V_grid[i, j, k] = max(basket - K, 0)
+                    V_grid[i, j, k] = max(basket - K, 0) if is_call else max(K - basket, 0)
                 else:
                     result = basket_option_mc(
                         S1_0, S2_0, K, T_remaining, r,
                         sigma1, sigma2, rho, w1, w2,
-                        n_paths=n_paths, n_steps=50
+                        n_paths=n_paths, n_steps=50,
+                        option_type=option_type
                     )
                     V_grid[i, j, k] = result.price
                 

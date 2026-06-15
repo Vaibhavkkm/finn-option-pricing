@@ -1,13 +1,18 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Copyright (C) 2025-2026 Vaibhav Mangroliya and contributors.
+# Part of FINN (https://github.com/Vaibhavkkm/finn-option-pricing); see LICENSE.
+
 """
 Evaluation Module
 
 Error metrics, convergence analysis, and comparison utilities.
 """
 
+from dataclasses import dataclass
+from typing import List, Tuple
+
 import numpy as np
 import torch
-from typing import Tuple, List, Optional
-from dataclasses import dataclass
 
 
 @dataclass
