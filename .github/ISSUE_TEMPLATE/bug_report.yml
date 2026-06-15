@@ -1,0 +1,38 @@
+name: Bug report
+description: Report a defect, especially a numerical / correctness issue
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report! For **security-sensitive** issues, please use a
+        private security advisory instead (see SECURITY.md).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: A clear description of the bug, including expected vs. actual behaviour.
+      placeholder: "Pricing X returns Y but the analytical/MC reference gives Z..."
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Minimal reproduction
+      description: The smallest snippet that reproduces the issue. Include all parameters and the seed.
+      render: python
+    validations:
+      required: true
+  - type: input
+    id: reference
+    attributes:
+      label: Reference value (if a correctness bug)
+      description: The analytical / Monte-Carlo / finite-difference value you expected, and its source.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, Python version, torch version, device (CPU/CUDA/MPS), and FINN version/commit.
+    validations:
+      required: true
